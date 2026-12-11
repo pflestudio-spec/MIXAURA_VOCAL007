@@ -285,6 +285,7 @@ MixAuraEditor::MixAuraEditor (MixAuraProcessor& p) : AudioProcessorEditor (&p), 
     paramsButton.onClick = [this] { setParamsHidden (! paramsHidden); };
     addAndMakeVisible (paramsButton);
 
+    licenseButton.setComponentID ("licenseButton");
     licenseButton.setTooltip ("Ativar uma licença comercial ou iniciar o teste grátis de 7 dias.");
     licenseButton.onClick = [this] { openLicenseDialog(); };
     addAndMakeVisible (licenseButton);

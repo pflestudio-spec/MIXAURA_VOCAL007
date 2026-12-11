@@ -4,8 +4,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $culture = [System.Globalization.CultureInfo]::InvariantCulture
 $lines = [System.IO.File]::ReadAllLines($PresetFile)
-$entryPattern = '^(?<prefix>\\s*\\{\\s*"[^"]+"\\s*,\\s*"[^"]+"\\s*,\\s*[-+]?\\d+(?:\\.\\d+)?f\\s*,\\s*\\{)(?<knobs>[^}]+)(?<suffix>\\}\\s*,\\s*\\{.*)$'
-$tailPattern = '(?<prefix>\\}\\s*,\\s*[-+]?\\d+(?:\\.\\d+)?f\\s*,\\s*)(?<wet>[-+]?\\d+(?:\\.\\d+)?)f(?<suffix>\\s*\\},?\\s*)$'
+$entryPattern = '^(?<prefix>\s*\{\s*"[^"]+"\s*,\s*"[^"]+"\s*,\s*[-+]?\d+(?:\.\d+)?f\s*,\s*\{)(?<knobs>[^}]+)(?<suffix>\}\s*,\s*\{.*)$'
+$tailPattern = '(?<prefix>\}\s*,\s*[-+]?\d+(?:\.\d+)?f\s*,\s*)(?<wet>[-+]?\d+(?:\.\d+)?)f(?<suffix>\s*\},?\s*)$'
 $patched = 0
 for ($i = 0; $i -lt $lines.Length; $i++) {
     $m = [regex]::Match($lines[$i], $entryPattern)
