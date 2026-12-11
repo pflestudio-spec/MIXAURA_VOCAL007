@@ -95,6 +95,7 @@ int main()
 
     {
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         check (p.getNumPrograms() == 36, "36 factory presets (" + juce::String (p.getNumPrograms()) + ")");
         bool noBH = true, hasPH = false;
         for (int i = 0; i < p.getNumPrograms(); ++i) { noBH = noBH && ! p.getProgramName (i).contains ("BH"); hasPH = hasPH || p.getProgramName (i) == "PH"; }
@@ -112,6 +113,7 @@ int main()
     // Preset selection and knob changes must not inject synthetic sound into silence.
     {
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         p.prepareToPlay (48000, 512);
         juce::AudioBuffer<float> b (2, 512);
         b.clear();
@@ -128,6 +130,7 @@ int main()
     }
     {
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         p.prepareToPlay (48000, 512);
         juce::AudioBuffer<float> b (2, 512);
         b.clear();
@@ -198,6 +201,7 @@ int main()
         for (int i = 0; i < kNumFactoryPresets; ++i)
         {
             MixAuraProcessor p;
+        p.setLicenseAccess (true);
             setParam (p, "roarOn", 0.0f); // vocal-only measurement
             p.setCurrentProgram (i);
             const bool loaded = std::abs (p.apvts.getRawParameterValue ("clean")->load() - kFactoryPresets[i].knobs[0]) < 1.0f
@@ -252,12 +256,14 @@ int main()
         {
             if (fs >= 96000 && blk == 1) continue;
             MixAuraProcessor p;
+        p.setLicenseAccess (true);
             auto r = run (p, fs, blk, 0.6, 1.5f);
             check (r.finite && r.peak <= ceil, "fs " + juce::String (fs, 0) + " block " + juce::String (blk) + " finite & under ceiling (" + juce::String (mixaura::linToDb (r.peak), 2) + ")");
         }
     for (int q = 0; q < 3; ++q)
     {
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         setParam (p, "quality", (float) q);
         setParam (p, "output", 24);
         auto r = run (p, 48000, 512, 2, 2.0f);
@@ -265,6 +271,7 @@ int main()
     }
     {
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         juce::AudioProcessor::BusesLayout mono;
         mono.inputBuses.add (juce::AudioChannelSet::mono());
         mono.outputBuses.add (juce::AudioChannelSet::mono());
@@ -274,6 +281,7 @@ int main()
     }
     {   // configurable ceiling
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         setParam (p, "ceiling", -12);
         auto r = run (p, 48000, 512, 2, 2.0f);
         check (r.peak <= std::pow (10.0f, -12.0f / 20.0f) * 1.0005f && r.peak > std::pow (10.0f, -24.0f / 20.0f), "ceiling -12 dBFS respected (" + juce::String (mixaura::linToDb (r.peak), 2) + ")");
@@ -300,6 +308,7 @@ int main()
     }
     {   // invalid values are sanitised
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         p.apvts.getParameter ("bright")->setValueNotifyingHost (5.0f);
         p.apvts.getParameter ("ratio")->setValueNotifyingHost (-3.0f);
         auto r = run (p, 48000, 512, 1);
@@ -308,7 +317,7 @@ int main()
 
     // ================= 5 reference presets =================
     {
-        const char* names[5] = { "PH", "LEVI", "MC POZE", "MC KEVIN", "MC PEDRINHO" };
+        const char* names[5] = { "PH", "LEVI", "POZE", "KEVIN", "PEDRINHO" };
         juce::Array<int> idx;
         for (auto* nm : names)
         {
@@ -334,6 +343,7 @@ int main()
         for (int i : idx)
         {
             MixAuraProcessor p;
+        p.setLicenseAccess (true);
             setParam (p, "roarOn", 0.0f); // vocal-only measurement
             p.setCurrentProgram (i);
             bool match = true;
@@ -346,14 +356,16 @@ int main()
                           && std::abs (p.apvts.getRawParameterValue ("eq6g")->load() - kFactoryPresets[i].eq[16]) < 0.06f;
             auto r = run (p, 48000, 512, 2, 0.7f);
             juce::MemoryBlock mb; p.getStateInformation (mb);
-            MixAuraProcessor q; q.setStateInformation (mb.getData(), (int) mb.getSize());
+            MixAuraProcessor q;
+        q.setLicenseAccess (true); q.setStateInformation (mb.getData(), (int) mb.getSize());
             check (match && r.finite && r.peak <= ceil && r.rms > 1e-4f && q.getCurrentProgram() == i && q.getProgramName (i) == p.getProgramName (i),
                    "'" + p.getProgramName (i) + "': parameters applied, audio OK (" + juce::String (mixaura::linToDb (r.rms), 1) + " dB RMS), saved/restored");
             rmsSet.add (r.rms);
         }
     }
     {   // preset switching during playback: no clicks (largest sample jump stays small)
-        MixAuraProcessor p; p.prepareToPlay (48000, 256);
+        MixAuraProcessor p;
+        p.setLicenseAccess (true); p.prepareToPlay (48000, 256);
         juce::AudioBuffer<float> b (2, 256); juce::MidiBuffer m; int64_t t = 0; float prev = 0, maxJump = 0, maxRef = 0;
         int maxJumpBlock = -1, maxJumpSample = -1; float jumpBefore = 0, jumpAfter = 0;
         for (int k = 0; k < 600; ++k)
@@ -401,6 +413,7 @@ int main()
     }
     {
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         run (p, 48000, 512, 2, 0.0f);
         LevelMeter in ("IN", false), out ("OUT", true);
         bool rest = true;
@@ -411,6 +424,7 @@ int main()
     // ================= OUTPUT gain =================
     {
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         auto* op = p.apvts.getParameter ("output");
         const auto rg = op->getNormalisableRange();
         check (rg.start == -24.0f && rg.end == 24.0f, "OUTPUT range -24 .. +24 dB");
@@ -420,7 +434,8 @@ int main()
                "factory limiter ceiling defaults to -1 dBFS, not the overly quiet -24 dBFS");
         check (std::abs (MixAuraProcessor::outputStagingDb) < 1.0e-6f,
                "OUTPUT at 0 dB is unity gain, with no hidden -12 dB attenuation");
-        auto measure = [] (float outDb) { MixAuraProcessor q; setParam (q, "ceiling", -0.1f); setParam (q, "output", outDb); return run (q, 48000, 512, 3, 0.003f).rms; };
+        auto measure = [] (float outDb) { MixAuraProcessor q;
+        q.setLicenseAccess (true); setParam (q, "ceiling", -0.1f); setParam (q, "output", outDb); return run (q, 48000, 512, 3, 0.003f).rms; };
         const float r0 = measure (0), r12 = measure (12), r24 = measure (24);
         const float d12 = mixaura::linToDb (r12) - mixaura::linToDb (r0), d24 = mixaura::linToDb (r24) - mixaura::linToDb (r0);
         check (std::abs (d12 - 12) < 0.5f, "OUTPUT +12 dB raises the real output by " + juce::String (d12, 2) + " dB");
@@ -432,6 +447,7 @@ int main()
         // Built-in REAL recordings (public-domain lion, embedded in the plugin): plays out of the box.
         auto renderBuiltIn = [] (bool on, float volDb, int presetAt5, float& maxStep, float& peak) {
             MixAuraProcessor p;
+        p.setLicenseAccess (true);
             p.roars.loadFrom (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("mixaura-no-roars"));
             setParam (p, "roarOn", on ? 1.0f : 0.0f); setParam (p, "roarVol", volDb);
             p.prepareToPlay (44100, 256);
@@ -445,6 +461,7 @@ int main()
             return (float) std::sqrt (sum / (600.0 * 256));
         };
         MixAuraProcessor probe;
+        probe.setLicenseAccess (true);
         check (probe.roars.numEmbedded() == 2 && probe.roars.hasSoundFor (0) && probe.roars.hasSoundFor (35), "2 real lion recordings embedded; every preset has a roar");
         float st = 0, pk = 0;
         const float on = renderBuiltIn (true, -12, 3, st, pk);
@@ -468,6 +485,7 @@ int main()
         }
         auto render = [&dir] (bool on, float volDb, std::function<void (MixAuraProcessor&, int)> perBlock, float& maxStep, int& maxStarts) {
             MixAuraProcessor p;
+        p.setLicenseAccess (true);
             p.roars.loadFrom (dir);
             setParam (p, "roarOn", on ? 1.0f : 0.0f);
             setParam (p, "roarVol", volDb);
@@ -500,7 +518,8 @@ int main()
         render (true, -12, [] (MixAuraProcessor& p, int k) { if (k == 5) p.setCurrentProgram (p.getCurrentProgram()); }, st, starts);
         check (starts == 0, "re-selecting the same preset (session reload) does not roar");
         {
-            MixAuraProcessor p; p.roars.loadFrom (dir);
+            MixAuraProcessor p;
+        p.setLicenseAccess (true); p.roars.loadFrom (dir);
             p.prepareToPlay (48000, 512);
             p.setCurrentProgram (9);
             auto r = run (p, 48000, 512, 2, 0.7f);
@@ -512,6 +531,7 @@ int main()
     // ================= parameter visibility button =================
     {
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         p.prepareToPlay (48000, 512);
         std::unique_ptr<juce::AudioProcessorEditor> base (p.createEditor());
         auto* ed = dynamic_cast<MixAuraEditor*> (base.get());
@@ -576,11 +596,13 @@ int main()
         std::unique_ptr<juce::AudioProcessorEditor> again (p.createEditor());
         check (dynamic_cast<MixAuraEditor*> (again.get())->areParamsHidden(), "hidden/visible choice is remembered when the editor is reopened");
         juce::MemoryBlock mb; p.getStateInformation (mb);
-        MixAuraProcessor q; q.setStateInformation (mb.getData(), (int) mb.getSize());
+        MixAuraProcessor q;
+        q.setLicenseAccess (true); q.setStateInformation (mb.getData(), (int) mb.getSize());
         check ((bool) q.apvts.state.getProperty ("uiParamsHidden", false), "hidden/visible choice is saved with the FL Studio project state");
     }
     {   // animation cost and smoothness (software renderer, same as JUCE 7 on Windows)
-        MixAuraProcessor p; p.prepareToPlay (48000, 512);
+        MixAuraProcessor p;
+        p.setLicenseAccess (true); p.prepareToPlay (48000, 512);
         std::unique_ptr<juce::AudioProcessorEditor> base (p.createEditor());
         auto* ed = dynamic_cast<MixAuraEditor*> (base.get());
         juce::Image frame (juce::Image::ARGB, ed->getWidth(), ed->getHeight(), true);
@@ -604,12 +626,14 @@ int main()
         check (maxStep < 0.8f && range > 3.0f, "dragon head moves smoothly: max " + juce::String (maxStep, 2) + " px per frame, " + juce::String (range, 1) + " px total travel");
     }
     {   // open / close editor many times (leak detector active in debug builds; must not crash)
-        MixAuraProcessor p; p.prepareToPlay (44100, 256);
+        MixAuraProcessor p;
+        p.setLicenseAccess (true); p.prepareToPlay (44100, 256);
         for (int i = 0; i < 20; ++i) { std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor()); e->setSize (840, 588); }
         check (true, "editor opened and closed 20 times without crash");
     }
     {   // editor: build it, lay it out at two sizes and render it to an image
         MixAuraProcessor p;
+        p.setLicenseAccess (true);
         p.prepareToPlay (48000, 512);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
         check (ed->getWidth() == 1000 && ed->getHeight() == 700, "editor opens at original 1000x700 layout");
