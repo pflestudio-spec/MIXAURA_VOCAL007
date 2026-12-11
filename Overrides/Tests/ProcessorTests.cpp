@@ -208,7 +208,7 @@ int main()
             p.setCurrentProgram (i);
             const bool loaded = std::abs (p.apvts.getRawParameterValue ("clean")->load() - kFactoryPresets[i].knobs[0]) < 1.0f
                              && std::abs (p.apvts.getRawParameterValue ("eq4f")->load() - kFactoryPresets[i].eq[9]) < 1.0f
-                             && std::abs (p.apvts.getRawParameterValue ("output")->load() - (-4.0f)) < 0.1f;
+                             && std::abs (p.apvts.getRawParameterValue ("output")->load() - kFactoryPresets[i].knobs[14]) < 0.1f;
             const bool effectValuesFinite = std::isfinite (kFactoryPresets[i].knobs[8])
                                          && std::isfinite (kFactoryPresets[i].knobs[10])
                                          && std::isfinite (kFactoryPresets[i].knobs[13]);
