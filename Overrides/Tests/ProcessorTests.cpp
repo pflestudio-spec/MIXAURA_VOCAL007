@@ -176,6 +176,7 @@ int main()
     for (auto id : { "magicOn", "eq1g", "eq2g", "eq3g", "eq4g", "eq5g", "eq6g", "eq3f", "eq4q", "ratio", "attack", "release", "knee", "makeup", "wetdry", "quality" })
     {
         MixAuraProcessor a, b;
+        a.setLicenseAccess (true); b.setLicenseAccess (true);
         setParam (a, "ceiling", -0.1f); setParam (b, "ceiling", -0.1f);
         setParam (a, "eq3g", 6); setParam (b, "eq3g", 6);
         auto* prm = b.apvts.getParameter (id);
