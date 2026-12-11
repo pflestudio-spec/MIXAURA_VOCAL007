@@ -45,13 +45,14 @@ juce::var makeLicensePayload (const juce::String& action, const juce::String& em
     return juce::var (object);
 }
 
-juce::var makeTrialPayload (const juce::String& email, const juce::String& device)
+juce::var makeTrialPayload (const juce::String& email, const juce::String& device, const juce::String& trialCode)
 {
     auto* object = new juce::DynamicObject();
     object->setProperty ("action", "startTrial");
     object->setProperty ("productId", "mixaura-vocal-premium");
     object->setProperty ("email", email);
     object->setProperty ("deviceId", device);
+    object->setProperty ("trialCode", trialCode);
     return juce::var (object);
 }
 
@@ -349,7 +350,7 @@ void MixAuraEditor::openLicenseDialog()
                                          juce::MessageBoxIconType::NoIcon);
 #endif
     alert->addTextEditor ("email", proc.getOwnerLicenseEmail(), "Gmail / e-mail cadastrado");
-    alert->addTextEditor ("code", "", "Senha / chave de acesso", true);
+    alert->addTextEditor ("code", "", "Senha de ativação / senha única de teste", true);
     alert->addButton ("Entrar / ativar", 1);
 #if defined(MIXAURA_TRIAL_BUILD)
     alert->addButton ("Começar teste grátis de 7 dias", 2);
@@ -366,7 +367,8 @@ void MixAuraEditor::openLicenseDialog()
                 safeThis->submitLicense (alert->getTextEditorContents ("email"),
                                          alert->getTextEditorContents ("code"));
             else if (result == 2)
-                safeThis->submitTrial (alert->getTextEditorContents ("email"));
+                safeThis->submitTrial (alert->getTextEditorContents ("email"),
+                                                   alert->getTextEditorContents ("code"));
             else if (result == 3)
                 safeThis->submitLicenseRequest (alert->getTextEditorContents ("email"));
         }
@@ -458,13 +460,14 @@ void MixAuraEditor::submitLicenseRequest (const juce::String& emailInput)
     });
 }
 
-void MixAuraEditor::submitTrial (const juce::String& emailInput)
+void MixAuraEditor::submitTrial (const juce::String& emailInput, const juce::String& trialCodeInput)
 {
     const auto email = emailInput.trim().toLowerCase();
-    if (! juce::URL::isProbablyAnEmailAddress (email))
+    const auto trialCode = trialCodeInput;
+    if (! juce::URL::isProbablyAnEmailAddress (email) || trialCode.length() < 8)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Gmail inválido",
-                                                 "Informe um Gmail válido para iniciar o período de avaliação.");
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Dados inválidos",
+                                                 "Informe um Gmail válido e a senha compartilhada de teste.");
         return;
     }
 
@@ -472,9 +475,9 @@ void MixAuraEditor::submitTrial (const juce::String& emailInput)
     licenseButton.setEnabled (false);
     const auto device = juce::SystemStats::getUniqueDeviceID().substring (0, 160);
     juce::Component::SafePointer<MixAuraEditor> safeThis (this);
-    juce::Thread::launch ([safeThis, email, device]
+    juce::Thread::launch ([safeThis, email, device, trialCode]
     {
-        const auto response = postMixAuraLicenseRequest (makeTrialPayload (email, device));
+        const auto response = postMixAuraLicenseRequest (makeTrialPayload (email, device, trialCode));
         const bool ok = response.isObject() && (bool) response.getProperty ("ok", false)
                         && response.getProperty ("type", {}).toString() == "trial";
         const auto token = response.getProperty ("token", {}).toString();
