@@ -38,6 +38,23 @@ jobs:
           Copy-Item "Overrides/Source/PluginEditor.h" "Codigo-Fonte/MixAura-VST3/Source/PluginEditor.h" -Force
           Copy-Item "Overrides/Tests/ProcessorTests.cpp" "Codigo-Fonte/MixAura-VST3/Tests/ProcessorTests.cpp" -Force
 
+      - name: Enable license bypass only in the native test target
+        shell: pwsh
+        run: |
+          $cmake = "Codigo-Fonte/MixAura-VST3/CMakeLists.txt"
+          $content = Get-Content -LiteralPath $cmake -Raw
+          $marker = "# MIXAURA_TEST_ONLY_LICENSE_BYPASS"
+          if (-not $content.Contains($marker)) {
+            $content += "`n`n$marker`nif (NOT TARGET MixAuraTests)`n  message (FATAL_ERROR MixAuraTests_target_missing)
+endif()
+target_compile_definitions (MixAuraTests PRIVATE MIXAURA_TEST_LICENSE_BYPASS=1)
+"
+          }
+          Set-Content -LiteralPath $cmake -Value $content -NoNewline -Encoding utf8
+          if (-not (Select-String -LiteralPath $cmake -Pattern "target_compile_definitions \(MixAuraTests PRIVATE MIXAURA_TEST_LICENSE_BYPASS=1\)" -Quiet)) {
+            throw "Test-only license bypass patch verification failed."
+          }
+
       - name: Fix responsive parameter button bounds
         shell: pwsh
         run: |
