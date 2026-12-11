@@ -219,6 +219,24 @@ int main()
         }
     }
 
+    // Factory presets must remain finite and restrained: space should support the lead, not wash it out.
+    {
+        bool safePresetData = true;
+        for (int i = 0; i < kNumFactoryPresets; ++i)
+        {
+            const auto& preset = kFactoryPresets[i];
+            for (float v : preset.knobs) safePresetData = safePresetData && std::isfinite (v);
+            for (float v : preset.eq) safePresetData = safePresetData && std::isfinite (v);
+            for (float v : preset.comp) safePresetData = safePresetData && std::isfinite (v);
+            safePresetData = safePresetData && preset.knobs[8] <= 22.0f
+                             && preset.knobs[10] <= 8.0f && preset.knobs[11] <= 50.0f
+                             && preset.knobs[13] <= 45.0f && preset.wetDry <= 55.0f;
+            for (int band = 0; band < 6; ++band)
+                safePresetData = safePresetData && std::abs (preset.eq[band * 3 + 1]) <= 5.0f;
+        }
+        check (safePresetData, "all 36 factory presets have finite values, restrained delay/reverb, and safe EQ boosts");
+    }
+
     // Artist-inspired presets must each retain their own EQ and processing identity.
     {
         const char* artistNames[3] = { "TETO", "MATUÊ", "WIU" };
@@ -557,6 +575,8 @@ int main()
         for (auto* c : ctrls) boundsBefore.add (c->getBounds());
         setParam (p, "clarity", 4.2f); setParam (p, "eq3g", -3.0f);
         auto* btn = dynamic_cast<juce::Button*> (ed->findChildWithID ("paramsToggle"));
+        auto* licenseBtn = dynamic_cast<juce::Button*> (ed->findChildWithID ("licenseButton"));
+        const auto toggleBounds = btn != nullptr ? btn->getBounds() : juce::Rectangle<int>();
         btn->onClick(); // same handler a mouse click runs
         bool allHidden = true;
         for (auto* c : ctrls) allHidden = allHidden && ! c->isVisible();
@@ -564,9 +584,12 @@ int main()
         bool nothingVisible = true; juce::String still;
         for (auto* c : ed->getChildren())
             if (c->isVisible() && dynamic_cast<juce::TooltipWindow*> (c) == nullptr) { nothingVisible = false; still = c->getComponentID() + " " + c->getBounds().toString(); }
-        check (! nothingVisible && btn->isVisible() && btn->getButtonText() == "MOSTRAR PARAMETROS"
+        check (! nothingVisible && btn->isVisible() && btn->isEnabled()
+                   && btn->getButtonText() == "MOSTRAR PARAMETROS" && btn->getBounds() == toggleBounds
+                   && licenseBtn != nullptr && licenseBtn->isVisible() && licenseBtn->isEnabled()
+                   && ! btn->getBounds().intersects (licenseBtn->getBounds())
                    && ed->getWidth() == 1000 && ed->getHeight() == 700,
-               "dragon-only mode: all parameter controls hidden but MOSTRAR PARAMETROS remains visible and clickable; window 1000x700 " + still);
+               "dragon-only mode keeps SHOW PARAMETERS and LICENSE buttons visible, enabled, separate and clickable; window 1000x700 " + still);
         const float t0 = ed->getAnimationTime();
         for (int i = 0; i < 30; ++i) { juce::Thread::sleep (33); ed->tickForTest(); }
         check (ed->getDragonOpacity() > 0.95f, "dragon fades to full presence in dragon-only mode (" + juce::String (ed->getDragonOpacity(), 2) + ")");
@@ -588,7 +611,9 @@ int main()
           ed->mouseDoubleClick (e); }
         bool allBack = true, samePlace = true;
         for (int i = 0; i < ctrls.size(); ++i) { allBack = allBack && ctrls[i]->isVisible(); samePlace = samePlace && ctrls[i]->getBounds() == boundsBefore[i]; }
-        check (! ed->areParamsHidden() && allBack && samePlace && btn->isVisible(), "double-click anywhere brings every control (and the toggle) back in exactly the same place");
+        check (! ed->areParamsHidden() && allBack && samePlace && btn->isVisible()
+                   && btn->getBounds() == toggleBounds && licenseBtn->isVisible(),
+               "double-click anywhere restores every control while preserving the visible toggle and license controls");
         btn->onClick(); // same handler a mouse click runs
         base.reset();
         std::unique_ptr<juce::AudioProcessorEditor> again (p.createEditor());

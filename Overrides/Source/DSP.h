@@ -121,19 +121,27 @@ struct Compressor
 {
     float threshold = -18, ratio = 4, knee = 6, makeupDb = 0;
     float smoothThreshold = -18, smoothRatio = 4, smoothKnee = 6, smoothMakeupDb = 0;
-    float attCoef = 0, relCoef = 0, env = 0, lastGrDb = 0, parameterSmoothing = 1.0f;
+    float attCoef = 0, relCoef = 0, smoothAttCoef = 0, smoothRelCoef = 0, env = 0, lastGrDb = 0, parameterSmoothing = 1.0f;
+    bool timeCoefficientsInitialised = false;
 
     void setTimes (double fs, float attackMs, float releaseMs) noexcept
     {
         attCoef = (float) std::exp (-1.0 / (std::max (0.05f, attackMs) * 0.001 * fs));
         relCoef = (float) std::exp (-1.0 / (std::max (1.0f, releaseMs) * 0.001 * fs));
         parameterSmoothing = (float) (1.0 - std::exp (-1.0 / (0.02 * fs)));
+        if (! timeCoefficientsInitialised)
+        {
+            smoothAttCoef = attCoef;
+            smoothRelCoef = relCoef;
+            timeCoefficientsInitialised = true;
+        }
     }
 
     void reset() noexcept
     {
         env = 0; lastGrDb = 0;
         smoothThreshold = threshold; smoothRatio = ratio; smoothKnee = knee; smoothMakeupDb = makeupDb;
+        smoothAttCoef = attCoef; smoothRelCoef = relCoef;
     }
 
     inline float gainDb (float inDb, float thresholdValue, float ratioValue, float kneeValue) const noexcept
@@ -157,7 +165,9 @@ struct Compressor
         smoothKnee += (knee - smoothKnee) * parameterSmoothing;
         smoothMakeupDb += (makeupDb - smoothMakeupDb) * parameterSmoothing;
         const float level = std::abs (detector);
-        const float c = level > env ? attCoef : relCoef;
+        smoothAttCoef += (attCoef - smoothAttCoef) * parameterSmoothing;
+        smoothRelCoef += (relCoef - smoothRelCoef) * parameterSmoothing;
+        const float c = level > env ? smoothAttCoef : smoothRelCoef;
         env = c * env + (1 - c) * level;
         lastGrDb = gainDb (linToDb (env), smoothThreshold, smoothRatio, smoothKnee);
         return dbToLin (lastGrDb + smoothMakeupDb);

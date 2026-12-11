@@ -114,6 +114,7 @@ private:
     juce::SmoothedValue<float> delaySamples;
     // Reverb
     juce::Reverb reverb;
+    juce::SmoothedValue<float> reverbRoomSize, reverbDamping, sFeedback;
     mixaura::Biquad revLp;
     std::vector<float> revL, revR;
     // Output

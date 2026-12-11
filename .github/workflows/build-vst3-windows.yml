@@ -54,6 +54,11 @@ jobs:
             throw "Parameter-button patch verification failed."
           }
 
+      - name: Bound FX levels across all 36 factory presets
+        shell: pwsh
+        run: |
+          & "Overrides/patch-presets.ps1" -PresetFile "Codigo-Fonte/MixAura-VST3/Source/Presets.h"
+
       - name: Configure x64 Release and license tests
         run: cmake -S Codigo-Fonte/MixAura-VST3 -B build -G "Visual Studio 17 2022" -A x64 -DMIXAURA_BUILD_TESTS=ON
 

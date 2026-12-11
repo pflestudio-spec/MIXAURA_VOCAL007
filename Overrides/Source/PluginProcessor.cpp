@@ -140,6 +140,13 @@ void MixAuraProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     reverb.setSampleRate (fs);
     reverb.reset();
+    const float initialIntensity = safe (get ("intensity"), 0, 100, 40) / 100.0f;
+    reverbRoomSize.reset (fs, 0.08);
+    reverbDamping.reset (fs, 0.08);
+    sFeedback.reset (fs, 0.05);
+    reverbRoomSize.setCurrentAndTargetValue (0.3f + safe (get ("size"), 0, 100, 45) / 100.0f * 0.68f);
+    reverbDamping.setCurrentAndTargetValue (0.7f - initialIntensity * 0.5f);
+    sFeedback.setCurrentAndTargetValue (initialIntensity * 0.7f);
 
     for (auto* b : { &hpf[0], &hpf[1], &mud, &warmth, &clarity, &presence, &air, &lp1, &lp2, &hp1, &hp2, &haasHp, &dHp, &dLp, &revLp })
         b->reset();
@@ -283,11 +290,15 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     sWidth.setTargetValue (width);
     sHaas.setTargetValue (std::max (0.0f, width - 1) * 0.35f);
     delaySamples.setTargetValue ((float) std::min (3.0 * fs, 60.0 / bpm * kDivisionBeats[division] * fs));
-    const float feedback = intensity * 0.7f;
+    sFeedback.setTargetValue (intensity * 0.7f);
+    reverbRoomSize.setTargetValue (0.3f + sizeAmt * 0.68f);
+    reverbDamping.setTargetValue (0.7f - intensity * 0.5f);
+    reverbRoomSize.skip (n);
+    reverbDamping.skip (n);
 
     juce::Reverb::Parameters rp;
-    rp.roomSize = 0.3f + sizeAmt * 0.68f;
-    rp.damping = 0.7f - intensity * 0.5f;
+    rp.roomSize = reverbRoomSize.getCurrentValue();
+    rp.damping = reverbDamping.getCurrentValue();
     rp.wetLevel = 1.0f; rp.dryLevel = 0.0f; rp.width = 1.0f; rp.freezeMode = 0.0f;
     reverb.setParameters (rp);
 
@@ -354,7 +365,7 @@ void MixAuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         const float ds = delaySamples.getNextValue();
         const float tapL = dL.read (ds), tapR = dR.read (ds);
         const float in = dHp.process (0.5f * (post[0] + post[1]), 0);
-        dL.push (in + tapR * feedback);
+        dL.push (in + tapR * sFeedback.getNextValue());
         dR.push (dLp.process (tapL, 0));
 
         const float dGain = sDelay.getNextValue(), rGain = sRev.getNextValue(), dry = sDry.getNextValue(), out = sOut.getNextValue();
