@@ -69,11 +69,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Native tests failed with exit code $LASTEXITCODE" }
 
       - name: Package exact source used by this build
+        if: always()
         shell: pwsh
         run: |
           Compress-Archive -Path "Codigo-Fonte/MixAura-VST3" -DestinationPath "MixAura-Vocal-Premium-FONTE-7DIAS.zip" -Force
 
       - name: Verify VST3 bundle
+        if: always()
         shell: pwsh
         run: |
           $plugin = "build/MixAura_artefacts/Release/VST3/MixAura Vocal Premium.vst3"
@@ -81,6 +83,7 @@ jobs:
           Get-ChildItem $plugin -Recurse | Select-Object FullName, Length
 
       - name: Upload source used by the build
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: MixAura-Vocal-Premium-FONTE-7DIAS
@@ -89,6 +92,7 @@ jobs:
           compression-level: 9
 
       - name: Upload Windows x64 VST3
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: MixAura-Vocal-Premium-VST3-Windows-x64
