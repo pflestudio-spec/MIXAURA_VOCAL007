@@ -1,4 +1,4 @@
-name: Build MixAura Vocal Premium VST3 (Windows x64)
+name: Build MixAura Vocal Premium - commercial and 7-day trial (Windows x64)
 
 on:
   push:
@@ -20,17 +20,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract source package when uploaded as ZIP
+      - name: Extract source package
         shell: pwsh
         run: |
           $archive = "MixAura-Vocal-Premium-FONTE-PRONTO-BUILD-WINDOWS.zip"
-          if (Test-Path $archive) {
-            Expand-Archive -LiteralPath $archive -DestinationPath . -Force
-          }
+          if (!(Test-Path $archive)) { throw "Source package missing: $archive" }
+          Expand-Archive -LiteralPath $archive -DestinationPath . -Force
+          if (!(Test-Path "Codigo-Fonte/MixAura-VST3/Source/Presets.h")) { throw "Presets.h not found after extraction." }
 
-      - name: Apply verified licensing and UI lockout source
+      - name: Apply reviewed source, tests and distribution CMake
         shell: pwsh
         run: |
+          Copy-Item "Overrides/CMakeLists.txt" "Codigo-Fonte/MixAura-VST3/CMakeLists.txt" -Force
           Copy-Item "Overrides/Source/PluginProcessor.cpp" "Codigo-Fonte/MixAura-VST3/Source/PluginProcessor.cpp" -Force
           Copy-Item "Overrides/Source/PluginProcessor.h" "Codigo-Fonte/MixAura-VST3/Source/PluginProcessor.h" -Force
           Copy-Item "Overrides/Source/DSP.h" "Codigo-Fonte/MixAura-VST3/Source/DSP.h" -Force
@@ -45,62 +46,78 @@ jobs:
           $content = Get-Content -LiteralPath $source -Raw
           $old = 'paramsButton.setBounds (S (856, 46, 132, 24));'
           $new = 'const float layoutScale = (float) getWidth() / kW; paramsButton.setBounds (juce::Rectangle<float> (856.0f * layoutScale, 46.0f * layoutScale, 132.0f * layoutScale, 24.0f * layoutScale).toNearestInt());'
-          if (-not $content.Contains($old)) {
-            throw "Expected outdated parameter-button bounds were not found; refusing to silently build an unpatched source."
-          }
-          $content = $content.Replace($old, $new)
+          if ($content.Contains($old)) { $content = $content.Replace($old, $new) }
+          elseif (!$content.Contains('paramsButton.setBounds (juce::Rectangle<float> (856.0f * layoutScale')) { throw "Responsive parameter-button source could not be verified." }
           Set-Content -LiteralPath $source -Value $content -NoNewline -Encoding utf8
-          if ((Get-Content -LiteralPath $source -Raw).Contains($old)) {
-            throw "Parameter-button patch verification failed."
-          }
 
-      - name: Bound FX levels across all 36 factory presets
+      - name: Safely bound FX values in all 36 factory presets
         shell: pwsh
         run: |
           & "Overrides/patch-presets.ps1" -PresetFile "Codigo-Fonte/MixAura-VST3/Source/Presets.h"
+          $preset = Get-Content "Codigo-Fonte/MixAura-VST3/Source/Presets.h" -Raw
+          if (($preset -split '"Trap Moderno"').Count -ne 2 -or ($preset -split '"PEDRINHO"').Count -ne 2) { throw "Preset source integrity check failed." }
 
-      - name: Configure x64 Release and license tests
-        run: cmake -S Codigo-Fonte/MixAura-VST3 -B build -G "Visual Studio 17 2022" -A x64 -DMIXAURA_BUILD_TESTS=ON
-
-      - name: Compile VST3 and native test suite
-        run: cmake --build build --config Release --target MixAura_VST3 MixAuraTests --parallel
-
-      - name: Run native DSP and licensing tests
+      - name: Configure and compile native tests
         shell: pwsh
         run: |
+          cmake -S Codigo-Fonte/MixAura-VST3 -B build -G "Visual Studio 17 2022" -A x64 -DMIXAURA_BUILD_TESTS=ON -DMIXAURA_DISTRIBUTION=COMMERCIAL
+          cmake --build build --config Release --target MixAuraTests --parallel
           $tests = "build/MixAuraTests_artefacts/Release/MixAuraTests.exe"
           if (!(Test-Path $tests)) { throw "Native test executable not found: $tests" }
           & $tests
-          if ($LASTEXITCODE -ne 0) { throw "Native tests failed with exit code $LASTEXITCODE" }
+          if ($LASTEXITCODE -ne 0) { throw "Native DSP/licensing tests failed: $LASTEXITCODE" }
 
-      - name: Package exact source used by this build
-        if: always()
+      - name: Build and verify commercial distribution
         shell: pwsh
         run: |
-          Compress-Archive -Path "Codigo-Fonte/MixAura-VST3" -DestinationPath "MixAura-Vocal-Premium-FONTE-7DIAS.zip" -Force
+          cmake -S Codigo-Fonte/MixAura-VST3 -B build -G "Visual Studio 17 2022" -A x64 -DMIXAURA_BUILD_TESTS=ON -DMIXAURA_DISTRIBUTION=COMMERCIAL
+          cmake --build build --config Release --target MixAura_VST3 --parallel
+          $plugin = "build/MixAura_artefacts/Release/VST3/MixAura Vocal Premium - VERSAO PARA USO COMERCIAL.vst3"
+          if (!(Test-Path $plugin)) { throw "Commercial VST3 bundle missing: $plugin" }
+          New-Item -ItemType Directory -Force "dist/comercial" | Out-Null
+          Copy-Item $plugin "dist/comercial/MixAura Vocal Premium - VERSAO PARA USO COMERCIAL.vst3" -Recurse -Force
+          if (!(Get-ChildItem "dist/comercial" -Recurse -File | Where-Object Length -gt 0)) { throw "Commercial VST3 bundle is empty." }
 
-      - name: Verify VST3 bundle
-        if: always()
+      - name: Build and verify seven-day trial distribution
         shell: pwsh
         run: |
-          $plugin = "build/MixAura_artefacts/Release/VST3/MixAura Vocal Premium.vst3"
-          if (!(Test-Path $plugin)) { throw "VST3 bundle not found: $plugin" }
-          Get-ChildItem $plugin -Recurse | Select-Object FullName, Length
+          cmake -S Codigo-Fonte/MixAura-VST3 -B build -G "Visual Studio 17 2022" -A x64 -DMIXAURA_BUILD_TESTS=ON -DMIXAURA_DISTRIBUTION=TRIAL
+          cmake --build build --config Release --target MixAura_VST3 --parallel
+          $plugin = "build/MixAura_artefacts/Release/VST3/MixAura Vocal Premium - VERSAO TESTE 7 DIAS.vst3"
+          if (!(Test-Path $plugin)) { throw "Seven-day trial VST3 bundle missing: $plugin" }
+          New-Item -ItemType Directory -Force "dist/teste" | Out-Null
+          Copy-Item $plugin "dist/teste/MixAura Vocal Premium - VERSAO TESTE 7 DIAS.vst3" -Recurse -Force
+          if (!(Get-ChildItem "dist/teste" -Recurse -File | Where-Object Length -gt 0)) { throw "Trial VST3 bundle is empty." }
 
-      - name: Upload source used by the build
-        if: always()
+      - name: Package exact source and both distributions
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "Codigo-Fonte/MixAura-VST3" -DestinationPath "MixAura-Vocal-Premium-FONTE-CORRIGIDA.zip" -Force
+          Compress-Archive -Path "dist/comercial/*" -DestinationPath "MixAura-Vocal-Premium-VERSAO-PARA-USO-COMERCIAL.zip" -Force
+          Compress-Archive -Path "dist/teste/*" -DestinationPath "MixAura-Vocal-Premium-VERSAO-TESTE-7-DIAS.zip" -Force
+          Get-FileHash "MixAura-Vocal-Premium-VERSAO-PARA-USO-COMERCIAL.zip" -Algorithm SHA256
+          Get-FileHash "MixAura-Vocal-Premium-VERSAO-TESTE-7-DIAS.zip" -Algorithm SHA256
+
+      - name: Upload commercial VST3 package
         uses: actions/upload-artifact@v4
         with:
-          name: MixAura-Vocal-Premium-FONTE-7DIAS
-          path: MixAura-Vocal-Premium-FONTE-7DIAS.zip
+          name: MixAura-Vocal-Premium-VERSAO-PARA-USO-COMERCIAL
+          path: MixAura-Vocal-Premium-VERSAO-PARA-USO-COMERCIAL.zip
           if-no-files-found: error
-          compression-level: 9
+          compression-level: 0
 
-      - name: Upload Windows x64 VST3
-        if: always()
+      - name: Upload seven-day trial VST3 package
         uses: actions/upload-artifact@v4
         with:
-          name: MixAura-Vocal-Premium-VST3-Windows-x64
-          path: build/MixAura_artefacts/Release/VST3/MixAura Vocal Premium.vst3
+          name: MixAura-Vocal-Premium-VERSAO-TESTE-7-DIAS
+          path: MixAura-Vocal-Premium-VERSAO-TESTE-7-DIAS.zip
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Upload exact corrected source
+        uses: actions/upload-artifact@v4
+        with:
+          name: MixAura-Vocal-Premium-FONTE-CORRIGIDA
+          path: MixAura-Vocal-Premium-FONTE-CORRIGIDA.zip
           if-no-files-found: error
           compression-level: 9
