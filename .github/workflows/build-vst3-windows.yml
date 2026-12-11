@@ -6,6 +6,7 @@ on:
     paths:
       - 'MixAura-Vocal-Premium-FONTE-PRONTO-BUILD-WINDOWS.zip'
       - 'Codigo-Fonte/MixAura-VST3/**'
+      - 'Overrides/**'
       - '.github/workflows/build-vst3-windows.yml'
   workflow_dispatch:
 
@@ -27,6 +28,14 @@ jobs:
             Expand-Archive -LiteralPath $archive -DestinationPath . -Force
           }
 
+      - name: Apply verified licensing and UI lockout source
+        shell: pwsh
+        run: |
+          Copy-Item "Overrides/Source/PluginProcessor.cpp" "Codigo-Fonte/MixAura-VST3/Source/PluginProcessor.cpp" -Force
+          Copy-Item "Overrides/Source/PluginEditor.cpp" "Codigo-Fonte/MixAura-VST3/Source/PluginEditor.cpp" -Force
+          Copy-Item "Overrides/Source/PluginEditor.h" "Codigo-Fonte/MixAura-VST3/Source/PluginEditor.h" -Force
+          Copy-Item "Overrides/Tests/ProcessorTests.cpp" "Codigo-Fonte/MixAura-VST3/Tests/ProcessorTests.cpp" -Force
+
       - name: Fix responsive parameter button bounds
         shell: pwsh
         run: |
@@ -43,11 +52,24 @@ jobs:
             throw "Parameter-button patch verification failed."
           }
 
-      - name: Configure x64 Release
-        run: cmake -S Codigo-Fonte/MixAura-VST3 -B build -G "Visual Studio 17 2022" -A x64
+      - name: Configure x64 Release and license tests
+        run: cmake -S Codigo-Fonte/MixAura-VST3 -B build -G "Visual Studio 17 2022" -A x64 -DMIXAURA_BUILD_TESTS=ON
 
-      - name: Compile VST3
-        run: cmake --build build --config Release --target MixAura_VST3 --parallel
+      - name: Compile VST3 and native test suite
+        run: cmake --build build --config Release --target MixAura_VST3 MixAuraTests --parallel
+
+      - name: Run native DSP and licensing tests
+        shell: pwsh
+        run: |
+          $tests = "build/MixAuraTests_artefacts/Release/MixAuraTests.exe"
+          if (!(Test-Path $tests)) { throw "Native test executable not found: $tests" }
+          & $tests
+          if ($LASTEXITCODE -ne 0) { throw "Native tests failed with exit code $LASTEXITCODE" }
+
+      - name: Package exact source used by this build
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "Codigo-Fonte/MixAura-VST3" -DestinationPath "MixAura-Vocal-Premium-FONTE-7DIAS.zip" -Force
 
       - name: Verify VST3 bundle
         shell: pwsh
@@ -55,6 +77,14 @@ jobs:
           $plugin = "build/MixAura_artefacts/Release/VST3/MixAura Vocal Premium.vst3"
           if (!(Test-Path $plugin)) { throw "VST3 bundle not found: $plugin" }
           Get-ChildItem $plugin -Recurse | Select-Object FullName, Length
+
+      - name: Upload source used by the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: MixAura-Vocal-Premium-FONTE-7DIAS
+          path: MixAura-Vocal-Premium-FONTE-7DIAS.zip
+          if-no-files-found: error
+          compression-level: 9
 
       - name: Upload Windows x64 VST3
         uses: actions/upload-artifact@v4
