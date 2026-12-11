@@ -32,6 +32,8 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item "Overrides/Source/PluginProcessor.cpp" "Codigo-Fonte/MixAura-VST3/Source/PluginProcessor.cpp" -Force
+          Copy-Item "Overrides/Source/PluginProcessor.h" "Codigo-Fonte/MixAura-VST3/Source/PluginProcessor.h" -Force
+          Copy-Item "Overrides/Source/DSP.h" "Codigo-Fonte/MixAura-VST3/Source/DSP.h" -Force
           Copy-Item "Overrides/Source/PluginEditor.cpp" "Codigo-Fonte/MixAura-VST3/Source/PluginEditor.cpp" -Force
           Copy-Item "Overrides/Source/PluginEditor.h" "Codigo-Fonte/MixAura-VST3/Source/PluginEditor.h" -Force
           Copy-Item "Overrides/Tests/ProcessorTests.cpp" "Codigo-Fonte/MixAura-VST3/Tests/ProcessorTests.cpp" -Force
