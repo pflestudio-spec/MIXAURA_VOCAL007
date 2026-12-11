@@ -45,10 +45,14 @@ jobs:
           $content = Get-Content -LiteralPath $cmake -Raw
           $marker = "# MIXAURA_TEST_ONLY_LICENSE_BYPASS"
           if (-not $content.Contains($marker)) {
-            $content += "`n`n$marker`nif (NOT TARGET MixAuraTests)`n  message (FATAL_ERROR MixAuraTests_target_missing)
+            $append = @'
+# MIXAURA_TEST_ONLY_LICENSE_BYPASS
+if (NOT TARGET MixAuraTests)
+  message (FATAL_ERROR MixAuraTests_target_missing)
 endif()
 target_compile_definitions (MixAuraTests PRIVATE MIXAURA_TEST_LICENSE_BYPASS=1)
-"
+'@
+            $content += "`n" + $append + "`n"
           }
           Set-Content -LiteralPath $cmake -Value $content -NoNewline -Encoding utf8
           if (-not (Select-String -LiteralPath $cmake -Pattern "target_compile_definitions \(MixAuraTests PRIVATE MIXAURA_TEST_LICENSE_BYPASS=1\)" -Quiet)) {
