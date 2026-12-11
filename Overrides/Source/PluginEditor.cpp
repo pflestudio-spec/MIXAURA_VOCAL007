@@ -339,14 +339,23 @@ MixAuraEditor::~MixAuraEditor()
 
 void MixAuraEditor::openLicenseDialog()
 {
-    auto* alert = new juce::AlertWindow ("Acesso MixAura Vocal Premium",
-                                         "Proprietário: informe seu e-mail e a chave exclusiva de proprietário. Compradores: usem a chave enviada por e-mail. O teste de 7 dias é separado.",
+#if defined(MIXAURA_TRIAL_BUILD)
+    auto* alert = new juce::AlertWindow ("MixAura Vocal Premium — VERSÃO TESTE",
+                                         "Teste grátis de 7 dias. O acesso é validado online e o processamento é bloqueado ao expirar.",
                                          juce::MessageBoxIconType::NoIcon);
-    alert->addTextEditor ("email", proc.getOwnerLicenseEmail(), "E-mail cadastrado");
-    alert->addTextEditor ("code", "", "Chave de licença / senha do proprietário");
-    alert->addButton ("Ativar licença", 1);
+#else
+    auto* alert = new juce::AlertWindow ("MixAura Vocal Premium — VERSÃO PARA USO COMERCIAL",
+                                         "Proprietário: entre com seu Gmail e senha exclusiva. Compradores: usem a credencial comercial recebida após a compra.",
+                                         juce::MessageBoxIconType::NoIcon);
+#endif
+    alert->addTextEditor ("email", proc.getOwnerLicenseEmail(), "Gmail / e-mail cadastrado");
+    alert->addTextEditor ("code", "", "Senha / chave de acesso", true);
+    alert->addButton ("Entrar / ativar", 1);
+#if defined(MIXAURA_TRIAL_BUILD)
     alert->addButton ("Começar teste grátis de 7 dias", 2);
+#else
     alert->addButton ("Solicitar licença comercial", 3);
+#endif
     alert->addButton ("Cancelar", 0);
     juce::Component::SafePointer<MixAuraEditor> safeThis (this);
     alert->enterModalState (true, juce::ModalCallbackFunction::create ([safeThis, alert] (int result)
@@ -367,7 +376,7 @@ void MixAuraEditor::openLicenseDialog()
 void MixAuraEditor::submitLicense (const juce::String& emailInput, const juce::String& codeInput)
 {
     const auto email = emailInput.trim().toLowerCase();
-    const auto code = codeInput.trim().toUpperCase();
+    const auto code = codeInput; // Passwords are case-sensitive; preserve the exact credential.
     if (! juce::URL::isProbablyAnEmailAddress (email) || code.length() < 8)
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Dados inválidos",
