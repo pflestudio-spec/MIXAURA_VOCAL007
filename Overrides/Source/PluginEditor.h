@@ -69,7 +69,7 @@ private:
     void updateLicenseControls (bool enabled);
     void openLicenseDialog();
     void submitLicense (const juce::String& email, const juce::String& code);
-    void submitTrial (const juce::String& email);
+    void submitTrial (const juce::String& email, const juce::String& trialCode);
     void submitLicenseRequest (const juce::String& email);
     void validateStoredOwnerLicense();
 
