@@ -67,6 +67,9 @@ endif()
 target_link_libraries(MixAura
     PRIVATE juce::juce_audio_utils juce::juce_dsp MixAuraAssets
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+if(WIN32)
+    target_link_libraries(MixAura PRIVATE Crypt32)
+endif()
 
 if(MSVC)
     target_compile_options(MixAura PRIVATE /utf-8)
@@ -85,4 +88,7 @@ if(MIXAURA_BUILD_TESTS)
     target_include_directories(MixAuraTests PRIVATE Source)
     target_compile_definitions(MixAuraTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
     target_link_libraries(MixAuraTests PRIVATE juce::juce_audio_utils juce::juce_dsp MixAuraTestAssets juce::juce_recommended_config_flags)
+    if(WIN32)
+        target_link_libraries(MixAuraTests PRIVATE Crypt32)
+    endif()
 endif()
