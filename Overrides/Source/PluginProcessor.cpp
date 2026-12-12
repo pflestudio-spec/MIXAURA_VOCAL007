@@ -2,6 +2,7 @@
 #include "BinaryData.h"
 #include "PluginEditor.h"
 #include "Presets.h"
+#include <cstring>
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -42,7 +43,7 @@ bool writeProtectedLicense (const juce::String& email, const juce::String& token
 {
     const auto file = storedLicenseFile();
     if (! file.getParentDirectory().createDirectory()) return false;
-    const auto plain = (email.trim().toLowerCase() + "\\n" + token.trim()).toUTF8();
+    const auto plain = (email.trim().toLowerCase() + "\n" + token.trim()).toUTF8();
 #if JUCE_WINDOWS
     DATA_BLOB input { (DWORD) std::strlen (plain.getAddress()), (BYTE*) plain.getAddress() };
     DATA_BLOB output {};
@@ -73,7 +74,7 @@ bool readProtectedLicense (juce::String& email, juce::String& token)
 #else
     plain = juce::String::fromUTF8 ((const char*) bytes.getData(), (int) bytes.getSize());
 #endif
-    const int separator = plain.indexOfChar ('\\n');
+    const int separator = plain.indexOfChar ('\n');
     if (separator <= 0 || separator >= plain.length() - 1) return false;
     email = plain.substring (0, separator).trim().toLowerCase();
     token = plain.substring (separator + 1).trim();
