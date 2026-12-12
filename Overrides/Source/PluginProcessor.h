@@ -40,15 +40,13 @@ public:
     static constexpr float outputStagingDb = 0.0f; // OUTPUT at 0 dB is unity gain.
     juce::AudioProcessorValueTreeState apvts;
 
-    // A server-issued token is stored with the DAW project, never embedded in the binary.
+    // Server-issued credentials are cached per Windows user so activation survives closing the DAW.
     bool hasOwnerLicense() const noexcept { return ownerLicenseToken.isNotEmpty(); }
     juce::String getOwnerLicenseEmail() const { return ownerLicenseEmail; }
     juce::String getOwnerLicenseToken() const { return ownerLicenseToken; }
-    void setOwnerLicense (const juce::String& email, const juce::String& token)
-    {
-        ownerLicenseEmail = email.trim().toLowerCase();
-        ownerLicenseToken = token.trim();
-    }
+    void setOwnerLicense (const juce::String& email, const juce::String& token);
+    void loadStoredLicense();
+    void clearStoredLicense();
     void setLicenseAccess (bool allowed) noexcept
     {
         trialLicense.store (false, std::memory_order_release);
