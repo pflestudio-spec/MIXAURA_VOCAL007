@@ -321,6 +321,12 @@ int main()
         check (b.hasOwnerLicense() && b.getOwnerLicenseEmail() == "saldanhajonatan712@gmail.com"
                    && b.getOwnerLicenseToken() == "owner-token-test-0123456789abcdef0123456789abcdef",
                "owner license token and administrator Gmail persist with the FL Studio project state");
+        MixAuraProcessor reopened;
+        check (reopened.hasOwnerLicense()
+                   && reopened.getOwnerLicenseEmail() == "saldanhajonatan712@gmail.com"
+                   && reopened.getOwnerLicenseToken() == "owner-token-test-0123456789abcdef0123456789abcdef",
+               "machine-level encrypted license cache survives plugin instance/DAW restart");
+        reopened.clearStoredLicense();
     }
     {   // invalid values are sanitised
         MixAuraProcessor p;
