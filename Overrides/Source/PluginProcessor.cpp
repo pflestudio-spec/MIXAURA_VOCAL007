@@ -3,6 +3,15 @@
 #include "PluginEditor.h"
 #include "Presets.h"
 
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+ #include <wincrypt.h>
+ #pragma comment(lib, "Crypt32.lib")
+#endif
+
 using namespace mixaura;
 
 namespace
@@ -21,6 +30,54 @@ void publishPeak (std::atomic<float>& target, float peak) noexcept
 {
     float previous = target.load (std::memory_order_relaxed);
     while (previous < peak && ! target.compare_exchange_weak (previous, peak, std::memory_order_release, std::memory_order_relaxed)) {}
+}
+
+juce::File storedLicenseFile()
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+        .getChildFile ("MixAura").getChildFile ("VocalPremium").getChildFile ("license.dat");
+}
+
+bool writeProtectedLicense (const juce::String& email, const juce::String& token)
+{
+    const auto file = storedLicenseFile();
+    if (! file.getParentDirectory().createDirectory()) return false;
+    const auto plain = (email.trim().toLowerCase() + "\\n" + token.trim()).toUTF8();
+#if JUCE_WINDOWS
+    DATA_BLOB input { (DWORD) std::strlen (plain.getAddress()), (BYTE*) plain.getAddress() };
+    DATA_BLOB output {};
+    if (! CryptProtectData (&input, L"MixAura Vocal Premium", nullptr, nullptr, nullptr,
+                            CRYPTPROTECT_UI_FORBIDDEN, &output)) return false;
+    const bool ok = file.replaceWithData (output.pbData, output.cbData);
+    LocalFree (output.pbData);
+    return ok;
+#else
+    return file.replaceWithData (plain.getAddress(), (size_t) std::strlen (plain.getAddress()));
+#endif
+}
+
+bool readProtectedLicense (juce::String& email, juce::String& token)
+{
+    const auto file = storedLicenseFile();
+    if (! file.existsAsFile() || file.getSize() <= 0 || file.getSize() > 16384) return false;
+    juce::MemoryBlock bytes;
+    if (! file.loadFileAsData (bytes)) return false;
+    juce::String plain;
+#if JUCE_WINDOWS
+    DATA_BLOB input { (DWORD) bytes.getSize(), (BYTE*) bytes.getData() };
+    DATA_BLOB output {};
+    if (! CryptUnprotectData (&input, nullptr, nullptr, nullptr, nullptr,
+                              CRYPTPROTECT_UI_FORBIDDEN, &output)) return false;
+    plain = juce::String::fromUTF8 ((const char*) output.pbData, (int) output.cbData);
+    LocalFree (output.pbData);
+#else
+    plain = juce::String::fromUTF8 ((const char*) bytes.getData(), (int) bytes.getSize());
+#endif
+    const int separator = plain.indexOfChar ('\\n');
+    if (separator <= 0 || separator >= plain.length() - 1) return false;
+    email = plain.substring (0, separator).trim().toLowerCase();
+    token = plain.substring (separator + 1).trim();
+    return juce::URL::isProbablyAnEmailAddress (email) && token.length() >= 32;
 }
 
 juce::String hzText (float v, int) { return v >= 1000 ? juce::String (v / 1000.0f, 1) + " kHz" : juce::String ((int) std::round (v)) + " Hz"; }
@@ -104,6 +161,32 @@ MixAuraProcessor::MixAuraProcessor()
     roars.loadEmbedded (1, BinaryData::roar_b_wav, BinaryData::roar_b_wavSize);
     // Optional user recordings in Documents/MixAura/Roars take priority.
     roars.loadFrom (mixaura::RoarPlayer::defaultFolder());
+    loadStoredLicense();
+}
+
+void MixAuraProcessor::setOwnerLicense (const juce::String& email, const juce::String& token)
+{
+    ownerLicenseEmail = email.trim().toLowerCase();
+    ownerLicenseToken = token.trim();
+    if (! ownerLicenseEmail.isEmpty() && ownerLicenseToken.length() >= 32)
+        writeProtectedLicense (ownerLicenseEmail, ownerLicenseToken);
+}
+
+void MixAuraProcessor::loadStoredLicense()
+{
+    juce::String email, token;
+    if (readProtectedLicense (email, token))
+    {
+        ownerLicenseEmail = email;
+        ownerLicenseToken = token;
+    }
+}
+
+void MixAuraProcessor::clearStoredLicense()
+{
+    ownerLicenseEmail.clear();
+    ownerLicenseToken.clear();
+    storedLicenseFile().deleteFile();
 }
 
 float MixAuraProcessor::get (const char* id) const
@@ -492,8 +575,11 @@ void MixAuraProcessor::setStateInformation (const void* data, int sizeInBytes)
         {
             auto tree = juce::ValueTree::fromXml (*xml);
             currentProgram = juce::jlimit (0, kNumFactoryPresets - 1, (int) tree.getProperty ("program", 0));
-            ownerLicenseEmail = tree.getProperty ("ownerLicenseEmail", {}).toString();
-            ownerLicenseToken = tree.getProperty ("ownerLicenseToken", {}).toString();
+            const auto projectEmail = tree.getProperty ("ownerLicenseEmail", {}).toString().trim().toLowerCase();
+            const auto projectToken = tree.getProperty ("ownerLicenseToken", {}).toString().trim();
+            // An older/empty FL Studio project must never erase the machine-level activation.
+            if (projectEmail.isNotEmpty() && projectToken.length() >= 32)
+                setOwnerLicense (projectEmail, projectToken);
             apvts.replaceState (tree);
         }
 }
